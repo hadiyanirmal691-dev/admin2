@@ -1,0 +1,448 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XYZ Restaurant - Master Admin Panel</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { 
+            --bg-main: #000000; 
+            --bg-surface: #0a0a0a; 
+            --gold: #c5a880; 
+            --gold-gradient: linear-gradient(135deg, #e5c088 0%, #a37c3f 100%);
+            --text-primary: #ffffff; 
+            --text-secondary: #8c8c8c;
+            --border-color: rgba(197, 168, 128, 0.1); 
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-main); color: var(--text-primary); padding: 25px; }
+        
+        /* Password Lock Overlay */
+        #authScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 9999; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .lock-box { background: var(--bg-surface); border: 1px solid var(--gold); padding: 40px; border-radius: 8px; text-align: center; max-width: 400px; width: 90%; }
+        .lock-input { width: 100%; padding: 12px; font-size: 1.2rem; background: #000; border: 1px solid var(--border-color); color: #fff; text-align: center; border-radius: 4px; margin: 20px 0; outline: none; letter-spacing: 4px; }
+        
+        /* Header Configuration */
+        header { border-bottom: 1px solid var(--border-color); padding-bottom: 20px; margin-bottom: 25px; display: flex; flex-direction: column; gap: 20px; }
+        .header-top { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+        h1 { font-family: 'Cinzel', serif; color: var(--gold); letter-spacing: 2px; }
+        
+        /* Interactive Box Counters Row */
+        .stats-boxes-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; width: 100%; }
+        @media (max-width: 1024px) { .stats-boxes-row { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 768px) { .stats-boxes-row { grid-template-columns: 1fr; } }
+        
+        .stat-card { background: var(--bg-surface); border: 1px solid var(--border-color); padding: 15px 20px; border-radius: 6px; cursor: pointer; transition: 0.2s; position: relative; }
+        .stat-card:hover { border-color: var(--gold); transform: translateY(-2px); }
+        .stat-card.earning-card { background: var(--gold-gradient); color: #000; cursor: default; }
+        .stat-card.earning-card:hover { transform: none; }
+        .stat-card p { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); margin-bottom: 5px; }
+        .stat-card.earning-card p { color: rgba(0,0,0,0.6); font-weight: 600; }
+        .stat-val { font-size: 1.4rem; font-family: 'Cinzel', serif; font-weight: 700; }
+        .stat-card.earning-card .stat-val { color: #000; }
+
+        /* Date Picker Styling */
+        .date-filter-box { display: flex; align-items: center; gap: 10px; background: var(--bg-surface); border: 1px solid var(--border-color); padding: 8px 15px; border-radius: 4px; }
+        .date-filter-box label { font-size: 0.8rem; color: var(--gold); font-weight: bold; text-transform: uppercase; }
+        .date-input { background: #000; border: 1px solid var(--border-color); color: #fff; padding: 6px 10px; border-radius: 4px; outline: none; font-family: 'Inter', sans-serif; }
+
+        /* Live Content Area */
+        .main-layout { margin-top: 20px; }
+        .cards-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+        
+        .order-card { background: var(--bg-surface); border: 1px solid var(--border-color); padding: 20px; border-radius: 8px; position: relative; cursor: pointer; transition: 0.2s; }
+        .order-card:hover { border-color: rgba(197, 168, 128, 0.4); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 15px; }
+        .token-tag { background: rgba(197, 168, 128, 0.15); color: var(--gold); padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        .table-tag { border: 1px solid var(--text-secondary); color: var(--text-primary); padding: 2px 8px; font-weight: bold; font-size: 0.8rem; border-radius: 3px; }
+        
+        .item-row { display: flex; justify-content: space-between; font-size: 0.95rem; margin-bottom: 6px; color: #e0e0e0; }
+        .bill-divider { border-top: 1px dashed var(--border-color); margin-top: 15px; padding-top: 10px; display: flex; justify-content: space-between; font-weight: bold; font-size: 1.05rem; }
+        
+        .action-btn-stack { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-action { flex: 1; padding: 10px; font-size: 0.8rem; font-weight: bold; text-transform: uppercase; border: none; cursor: pointer; border-radius: 4px; transition: 0.2s; }
+        .btn-comp { background: #2ec4b6; color: #000; }
+        .btn-rej { background: #e71d36; color: #fff; }
+        .btn-wa { background: #25d366; color: #fff; }
+        .btn-action:hover { opacity: 0.9; }
+
+        /* Popups / Modals Architecture */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(5px); z-index: 2000; display: none; justify-content: center; align-items: center; }
+        .modal-box { background: var(--bg-surface); border: 1px solid var(--gold); width: 90%; max-width: 600px; max-height: 85vh; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
+        .modal-header { padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { font-family: 'Cinzel', serif; color: var(--gold); font-size: 1.2rem; }
+        .close-cross { background: transparent; border: none; color: #fff; font-size: 1.8rem; cursor: pointer; }
+        .modal-body { padding: 20px; overflow-y: auto; flex-grow: 1; }
+        
+        .history-card { background: #0f0f0f; border: 1px solid rgba(255,255,255,0.03); padding: 12px; border-radius: 6px; margin-bottom: 12px; }
+
+        /* WhatsApp Box Form inside Popup */
+        .whatsapp-container { background: #000; border: 1px solid var(--border-color); padding: 15px; border-radius: 6px; margin-top: 15px; }
+        .wa-input { width: 100%; padding: 10px; background: #111; border: 1px solid var(--border-color); color: #fff; border-radius: 4px; margin-bottom: 10px; outline: none; font-size: 0.9rem; }
+        .wa-input:focus { border-color: #25d366; }
+
+        /* Stock Toggle Lists */
+        .stock-item-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border-color); }
+        .stock-btn { padding: 6px 12px; font-size: 0.75rem; font-weight: bold; border-radius: 4px; border: none; cursor: pointer; }
+        .instock { background: #2ec4b6; color: #000; }
+        .outstock { background: #e71d36; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="authScreen">
+        <div class="lock-box">
+            <h2 style="font-family:'Cinzel', serif; color:var(--gold);">ENTER SYSTEM PIN</h2>
+            <input type="password" id="pinField" class="lock-input" placeholder="•••••" maxlength="5">
+            <button class="btn-action btn-comp" onclick="verifyPinCode()" style="padding:12px; flex:none; width:100%;">Unlock Console</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="header-top">
+            <h1>Admin Panel</h1>
+            <div class="date-filter-box">
+                <label>Viewing Date:</label>
+                <input type="date" id="systemDatePicker" class="date-input" onchange="filterDataBySelectedDate()">
+            </div>
+        </div>
+
+        <div class="stats-boxes-row">
+            <div class="stat-card earning-card">
+                <p>Total Earnings</p>
+                <div class="stat-val" id="revenueCountBox">₹0</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid var(--gold);">
+                <p>Live Orders</p>
+                <div class="stat-val" id="countNew">0</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #2ec4b6;" onclick="openHistoryModal('Completed')">
+                <p>Completed ↗</p>
+                <div class="stat-val" id="countComp">0</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #e71d36;" onclick="openHistoryModal('Rejected')">
+                <p>Rejected ↗</p>
+                <div class="stat-val" id="countRej">0</div>
+            </div>
+            <div class="stat-card" style="border-left: 4px solid #e5c088; background: rgba(197,168,128,0.05);" onclick="openStockModal()">
+                <p>Menu Settings ↗</p>
+                <div class="stat-val" style="color:#e5c088; font-size:1.1rem; margin-top:5px;">Edit Stock</div>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-layout">
+        <h2 style="color:var(--gold); margin-bottom:15px; font-family:'Cinzel', serif; font-size:1.3rem;">Live Incoming Orders View</h2>
+        <div class="cards-container" id="liveOrdersGrid"></div>
+    </div>
+
+    <div class="modal-overlay" id="orderDetailModalOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title" id="detailModalTitle">Order Processing</div>
+                <button class="close-cross" onclick="closeDetailModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="detailModalContent"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="historyModalOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title" id="historyModalTitle">Order Log</div>
+                <button class="close-cross" onclick="closeHistoryModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="historyModalContent"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="stockModalOverlay">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">Manage Menu Stock</div>
+                <button class="close-cross" onclick="closeStockModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="stockModalContent"></div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyB0dr4MePFWZa8reDJtQvSJ2ZP5XKh6ij4",
+            authDomain: "xyzhotel-25a7a.firebaseapp.com",
+            projectId: "xyzhotel-25a7a",
+            storageBucket: "xyzhotel-25a7a.firebasestorage.app",
+            messagingSenderId: "429577002228",
+            appId: "1:429577002228:web:0dc3d87b31e3325b25d2a1",
+            measurementId: "G-Z964MQ7220"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        // Customer master product matrix to link stock
+        const rawDishesPayload = [
+            "Truffle Mushroom Risotto", "Saffron Pan-Seared Salmon", "Burrata Caprese Salad", 
+            "Charred Octopus Tentacle", "Deconstructed Golden Opera", "Madagascar Vanilla Bean Soufflé", 
+            "Classic Smoked Old Fashioned", "Hibiscus Botanical Infusion"
+        ];
+
+        let globalOrdersCache = [];
+        let stockCache = {};
+        let activeModalType = "";
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('systemDatePicker').value = today;
+        });
+
+        function verifyPinCode() {
+            const input = document.getElementById('pinField').value;
+            if(input === "12340") {
+                document.getElementById('authScreen').style.display = "none";
+                startLiveSystemListeners();
+            } else {
+                alert("Incorrect PIN Code! Access Denied.");
+                document.getElementById('pinField').value = "";
+            }
+        }
+
+        function startLiveSystemListeners() {
+            // Listen to stock parameters
+            db.collection("menu_stock").onSnapshot(snapshot => {
+                snapshot.docs.forEach(doc => {
+                    stockCache[doc.id] = doc.data().status;
+                });
+                if(document.getElementById('stockModalOverlay').style.display === "flex") {
+                    renderStockManagementView();
+                }
+            });
+
+            // Listen to data pipeline orders
+            db.collection("orders").orderBy("timestamp", "asc").onSnapshot(snapshot => {
+                globalOrdersCache = snapshot.docs.map(doc => ({
+                    id: doc.id,
+                    ...doc.data()
+                }));
+                renderDashboardEngine();
+            });
+        }
+
+        function filterDataBySelectedDate() {
+            renderDashboardEngine();
+            if(document.getElementById('historyModalOverlay').style.display === "flex") {
+                openHistoryModal(activeModalType);
+            }
+        }
+
+        function renderDashboardEngine() {
+            const liveGrid = document.getElementById("liveOrdersGrid");
+            liveGrid.innerHTML = "";
+            const selectedDateString = document.getElementById('systemDatePicker').value;
+
+            let currentDayTokenCounter = 0;
+            let dayRevenue = 0;
+            let cNew = 0, cComp = 0, cRej = 0;
+
+            globalOrdersCache.forEach(order => {
+                if (!order.timestamp) return;
+                const orderDateString = order.timestamp.toDate().toISOString().split('T')[0];
+                if (orderDateString !== selectedDateString) return;
+
+                currentDayTokenCounter++;
+                const tokenLabel = `Order #${currentDayTokenCounter}`;
+                const status = order.status || "New";
+
+                if (status === "Completed") {
+                    dayRevenue += Number(order.grandTotal || 0);
+                    cComp++;
+                } else if (status === "Rejected") {
+                    cRej++;
+                } else if (status === "New") {
+                    cNew++;
+                    
+                    let itemsHtml = "";
+                    if(order.items && Array.isArray(order.items)) {
+                        order.items.forEach(i => {
+                            itemsHtml += `<div class="item-row"><span>${i.quantity}x ${i.name}</span><span>₹${i.total}</span></div>`;
+                        });
+                    }
+
+                    const cardDiv = document.createElement("div");
+                    cardDiv.className = "order-card";
+                    cardDiv.setAttribute("onclick", `openOrderDetailPopup('${order.id}', '${tokenLabel}')`);
+                    cardDiv.innerHTML = `
+                        <div class="card-header">
+                            <span class="token-tag">${tokenLabel}</span>
+                            <span class="table-tag">Table ${order.tableNumber || "N/A"}</span>
+                        </div>
+                        <div>${itemsHtml}</div>
+                        <div class="bill-divider"><span>Total Amount:</span><span>₹${order.grandTotal}</span></div>
+                        <div style="font-size:0.75rem; text-align:right; margin-top:10px; color:var(--gold);">Click to Open Actions ↗</div>
+                    `;
+                    liveGrid.appendChild(cardDiv);
+                }
+            });
+
+            document.getElementById('revenueCountBox').innerText = `₹${dayRevenue}`;
+            document.getElementById('countNew').innerText = cNew;
+            document.getElementById('countComp').innerText = cComp;
+            document.getElementById('countRej').innerText = cRej;
+        }
+
+        // OPEN INTERACTIVE LIVE ORDER POPUP
+        function openOrderDetailPopup(orderId, tokenString) {
+            const order = globalOrdersCache.find(o => o.id === orderId);
+            if(!order) return;
+
+            const overlay = document.getElementById("orderDetailModalOverlay");
+            const title = document.getElementById("detailModalTitle");
+            const content = document.getElementById("detailModalContent");
+
+            title.innerText = `Process ${tokenString} (Table ${order.tableNumber || 'N/A'})`;
+            overlay.style.display = "flex";
+
+            let itemsHtml = "";
+            let shareText = `*XYZ RESTAURANT BILL*%0A---------------------------%0A${tokenString} | Table ${order.tableNumber}%0A---------------------------%0A`;
+            
+            if(order.items && Array.isArray(order.items)) {
+                order.items.forEach(i => {
+                    itemsHtml += `<div class="item-row"><span>${i.quantity}x ${i.name}</span><span>₹${i.total}</span></div>`;
+                    shareText += `${i.quantity}x ${i.name} = Rs.${i.total}%0A`;
+                });
+            }
+            shareText += `---------------------------%0A*Grand Total: ₹${order.grandTotal}*%0AThank you! Visit Again.`;
+
+            content.innerHTML = `
+                <div style="margin-bottom:20px;">${itemsHtml}</div>
+                <div class="bill-divider" style="margin-bottom:20px;"><span>Total Bill:</span><span>₹${order.grandTotal}</span></div>
+                
+                <div class="whatsapp-container">
+                    <p style="font-size:0.8rem; margin-bottom:8px; color:#25d366; font-weight:600;">SEND DIGITAL WHATSAPP BILL</p>
+                    <input type="text" id="waPhoneField" class="wa-input" placeholder="Enter Customer Mobile (with Country Code e.g. 919876543210)">
+                    <button class="btn-action btn-wa" onclick="sendWhatsAppRedirect('${shareText}')">Send Bill via WhatsApp ↗</button>
+                </div>
+
+                <div class="action-btn-stack" style="margin-top:20px;">
+                    <button class="btn-action btn-comp" onclick="routeOrderStatus('${orderId}', 'Completed'); closeDetailModal();">Mark Complete & Close</button>
+                    <button class="btn-action btn-rej" onclick="routeOrderStatus('${orderId}', 'Rejected'); closeDetailModal();">Reject Order</button>
+                </div>
+            `;
+        }
+
+        function sendWhatsAppRedirect(textPayload) {
+            const num = document.getElementById('waPhoneField').value.trim();
+            if(!num) {
+                alert("Pehle customer ka WhatsApp number enter karein!");
+                return;
+            }
+            window.open(`https://api.whatsapp.com/send?phone=${num}&text=${textPayload}`, '_blank');
+        }
+
+        function closeDetailModal() {
+            document.getElementById("orderDetailModalOverlay").style.display = "none";
+        }
+
+        // OPEN HISTORY MODAL (COMPLETED/REJECTED BOXES)
+        function openHistoryModal(type) {
+            activeModalType = type;
+            const overlay = document.getElementById("historyModalOverlay");
+            const title = document.getElementById("historyModalTitle");
+            const content = document.getElementById("historyModalContent");
+            const selectedDateString = document.getElementById('systemDatePicker').value;
+
+            title.innerText = `${type} Orders List (${selectedDateString})`;
+            overlay.style.display = "flex";
+
+            let currentDayTokenCounter = 0;
+            let loopHtml = "";
+
+            globalOrdersCache.forEach(order => {
+                if (!order.timestamp) return;
+                const orderDateString = order.timestamp.toDate().toISOString().split('T')[0];
+                if (orderDateString !== selectedDateString) return;
+
+                currentDayTokenCounter++;
+                if (order.status !== type) return;
+
+                let itemsHtml = "";
+                if(order.items && Array.isArray(order.items)) {
+                    order.items.forEach(i => {
+                        itemsHtml += `<div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:3px; color:#aaa;">
+                            <span>${i.quantity}x ${i.name}</span><span>₹${i.total}</span>
+                        </div>`;
+                    });
+                }
+
+                loopHtml += `
+                    <div class="history-card">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:8px; border-bottom:1px solid rgba(255,255,255,0.05); padding-bottom:5px;">
+                            <strong style="color:var(--gold);">Order #${currentDayTokenCounter}</strong>
+                            <span style="font-size:0.8rem; background:rgba(255,255,255,0.05); padding:2px 6px;">Table ${order.tableNumber || "N/A"}</span>
+                        </div>
+                        <div>${itemsHtml}</div>
+                        <div style="display:flex; justify-content:space-between; margin-top:8px; font-weight:bold; font-size:0.9rem; color:${type==='Completed'?'#2ec4b6':'#e71d36'};">
+                            <span>Amount:</span><span>₹${order.grandTotal}</span>
+                        </div>
+                    </div>
+                `;
+            });
+
+            content.innerHTML = loopHtml || `<p style="color:var(--text-secondary); text-align:center; padding:20px 0;">No ${type.toLowerCase()} orders found for this date.</p>`;
+        }
+
+        function closeHistoryModal() {
+            document.getElementById("historyModalOverlay").style.display = "none";
+            activeModalType = "";
+        }
+
+        // OPEN STOCK MANAGEMENT POPUP
+        function openStockModal() {
+            document.getElementById("stockModalOverlay").style.display = "flex";
+            renderStockManagementView();
+        }
+
+        function renderStockManagementView() {
+            const container = document.getElementById("stockModalContent");
+            let listHtml = "";
+
+            rawDishesPayload.forEach(dish => {
+                const safeId = dish.replace(/\s+/g, '_');
+                const currentStatus = stockCache[safeId] || "In Stock";
+                const isAvailable = currentStatus === "In Stock";
+
+                listHtml += `
+                    <div class="stock-item-row">
+                        <span style="font-weight:500; font-size:0.95rem;">${dish}</span>
+                        <button class="stock-btn ${isAvailable ? 'instock' : 'outstock'}" onclick="toggleFirebaseStock('${safeId}', '${currentStatus}')">
+                            ${isAvailable ? '✔️ IN STOCK' : '❌ OUT OF STOCK'}
+                        </button>
+                    </div>
+                `;
+            });
+            container.innerHTML = listHtml;
+        }
+
+        function toggleFirebaseStock(safeId, currentStatus) {
+            const nextStatus = currentStatus === "In Stock" ? "Out of Stock" : "In Stock";
+            db.collection("menu_stock").doc(safeId).set({
+                status: nextStatus
+            }).then(() => {
+                alert(`Status updated to ${nextStatus}!`);
+            }).catch(err => console.error(err));
+        }
+
+        function closeStockModal() {
+            document.getElementById("stockModalOverlay").style.display = "none";
+        }
+
+        function routeOrderStatus(id, targetStatus) {
+            db.collection("orders").doc(id).update({
+                status: targetStatus
+            }).catch(err => console.error("Status route error:", err));
+        }
+    </script>
+</body>
+</html>
